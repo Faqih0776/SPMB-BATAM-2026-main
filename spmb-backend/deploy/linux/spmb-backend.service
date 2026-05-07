@@ -1,0 +1,30 @@
+[Unit]
+Description=SPMB Backend Service
+After=network.target mysql.service redis.service
+
+[Service]
+Type=simple
+User=spmb
+Group=spmb
+WorkingDirectory=/opt/spmb-backend
+ExecStart=/opt/spmb-backend/bin/server
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=spmb-backend
+
+# Security
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/spmb-backend/logs
+ReadWritePaths=/opt/spmb-backend/uploads
+
+# Environment
+Environment="GIN_MODE=release"
+Environment="APP_ENV=production"
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+[Unit]
+Description=SPMB Backend Service
+After=network.target mysql.service redis.service
+
+[Service]
+Type=simple
+User=tegar
+Group=tegar
+WorkingDirectory=/home/tegar/spmb/backend
+EnvironmentFile=/home/tegar/spmb/backend/.env
+ExecStart=/home/tegar/spmb/backend/bin/server
+Restart=always
+RestartSec=5
+# Output ke journald agar bisa dibaca Promtail
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=spmb-backend
+
+# Hardening
+ProtectSystem=full
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

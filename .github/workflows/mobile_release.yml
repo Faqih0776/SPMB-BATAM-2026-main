@@ -1,0 +1,152 @@
+# Finalized stable build configuration
+# This workflow uses actions that are not certified by GitHub.
+# They are provided by a third-party and are governed by
+# separate terms of service, privacy policy, and support
+# documentation.
+
+name: Flutter Multi-Platform Release
+
+on:
+  push:
+    branches: [ "main", "dev" ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ "main", "dev" ]
+
+jobs:
+  build:
+    name: Build for ${{ matrix.target }}
+    runs-on: self-hosted
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [android, windows, macos, ios, linux]
+        include:
+          - target: android
+            os: ubuntu-latest
+            build_cmd: |
+              cd spmb_mobile
+              flutter build apk --release
+              flutter build appbundle --release
+              mkdir -p build/release-artifacts
+              cp build/app/outputs/flutter-apk/app-release.apk build/release-artifacts/SPMB-Batam-Android.apk
+              cp build/app/outputs/bundle/release/app-release.aab build/release-artifacts/SPMB-Batam-Android.aab
+            artifact_path: spmb_mobile/build/release-artifacts
+          - target: windows
+            os: windows-latest
+            build_cmd: |
+              cd spmb_mobile
+              flutter build windows --release
+              if (Test-Path "build\windows\x64\runner\Release") {
+                Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath build\windows\SPMB-Batam-Windows.zip -Force
+              } elseif (Test-Path "build\windows\runner\Release") {
+                Compress-Archive -Path "build\windows\runner\Release\*" -DestinationPath build\windows\SPMB-Batam-Windows.zip -Force
+              } else {
+                echo "Release directory not found!"
+                exit 1
+              }
+            artifact_path: spmb_mobile/build/windows/SPMB-Batam-Windows.zip
+          - target: linux
+            os: ubuntu-latest
+            build_cmd: |
+              cd spmb_mobile
+              flutter build linux --release
+              app_path=$(find build/linux -name "bundle" -type d | head -n 1)
+              if [ -n "$app_path" ] && [ -d "$app_path" ]; then
+                tar -czvf build/SPMB-Batam-Linux.tar.gz -C "$app_path" .
+              else
+                echo "Linux build output not found!"
+                exit 1
+              fi
+            artifact_path: spmb_mobile/build/SPMB-Batam-Linux.tar.gz
+          - target: macos
+            os: macos-latest
+            build_cmd: |
+              cd spmb_mobile
+              flutter build macos --release
+              app_path=$(find build/macos -name "*.app" -type d | head -n 1)
+              if [ -d "$app_path" ]; then
+                zip -r build/SPMB-Batam-MacOS-Universal.zip "$app_path"
+              else
+                echo "macOS App not found!"
+                exit 1
+              fi
+            artifact_path: spmb_mobile/build/SPMB-Batam-MacOS-Universal.zip
+          - target: ios
+            os: macos-latest
+            build_cmd: |
+              cd spmb_mobile
+              flutter build ios --release --no-codesign
+              app_path=$(find build/ios -name "*.app" -type d | head -n 1)
+              if [ -n "$app_path" ] && [ -d "$app_path" ]; then
+                zip -r build/SPMB-Batam-iOS.zip "$app_path"
+              else
+                echo "iOS App not found!"
+                exit 1
+              fi
+            artifact_path: spmb_mobile/build/SPMB-Batam-iOS.zip
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        if: matrix.target == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Flutter Doctor
+        run: flutter doctor
+
+      - name: Install Linux Dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y clang cmake git ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - name: Install dependencies
+        run: |
+          cd spmb_mobile
+          flutter pub get
+
+      - name: Create .env file
+        run: |
+          cp spmb_mobile/.env.example spmb_mobile/.env
+
+      - name: Install Pods
+        if: matrix.target == 'macos' || matrix.target == 'ios'
+        run: |
+          cd spmb_mobile/${{ matrix.target }}
+          pod install
+          
+      - name: Create key.properties
+        if: matrix.target == 'android' && env.STORE_PASSWORD != ''
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          echo "storePassword=${{ secrets.ANDROID_STORE_PASSWORD }}" > spmb_mobile/android/key.properties
+          echo "keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}" >> spmb_mobile/android/key.properties
+          echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" >> spmb_mobile/android/key.properties
+          echo "storeFile=../app/upload-keystore.jks" >> spmb_mobile/android/key.properties
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > spmb_mobile/android/app/upload-keystore.jks
+
+      - name: Build Application
+        run: ${{ matrix.build_cmd }}
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: spmb-batam-${{ matrix.target }}
+          path: ${{ matrix.artifact_path }}
+          if-no-files-found: error
+

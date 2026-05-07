@@ -1,0 +1,21 @@
+# Exclude frontend and unrelated workspace files from backend build context
+spmb-frontend/
+foto/
+image.png
+
+# Exclude bulky or non-runtime backend artifacts
+spmb-backend/bin/
+spmb-backend/backups/
+spmb-backend/deploy/logging/logs/
+spmb-backend/scratch/
+spmb-backend/.cache/
+spmb-backend/cmd/tools/
+spmb-backend/*.log
+spmb-backend/**/*.log
+
+# Common local noise
+.git/
+.DS_Store
+node_modules/
+dist/
+build/

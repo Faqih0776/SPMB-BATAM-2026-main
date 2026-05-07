@@ -1,0 +1,10 @@
+./admin.go
+./auto_assign.go
+./berkas.go
+./cms.go
+./notification.go
+./peserta.go
+./sekolah.go
+./user.go
+./whatsapp.go
+./whatsapp_bot.go

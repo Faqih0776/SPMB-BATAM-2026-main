@@ -1,0 +1,17 @@
+.claude/
+.gemini/
+spmb-backend/.env
+.gocache/
+spmb-frontend/.env
+**/node_modules/
+**/dist/
+**/build/
+.DS_Store
+*.exe
+*.log
+# Next.js
+.next/
+out/
+build/
+dist/
+server

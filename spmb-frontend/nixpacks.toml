@@ -1,0 +1,6 @@
+[phases.setup]
+nixPkgs = ["nodejs_20", "pnpm"]
+
+[phases.build]
+cmds = ["pnpm run build"]
+cacheDirectories = ["node_modules/.cache", ".next/cache"]

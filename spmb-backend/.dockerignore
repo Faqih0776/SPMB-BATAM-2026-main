@@ -1,0 +1,72 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+bin/
+*.test
+*.out
+
+# Test files
+*_test.go
+testdata/
+
+# Dependencies
+vendor/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Documentation
+README.md
+*.md
+
+# Deployment
+deploy/
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# Scripts
+scripts/
+*.bat
+*.sh
+cmd/tools/*/*
+
+# SQL backups
+*.sql
+*.bak
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Coverage reports
+coverage.out
+coverage.html
+
+# Build artifacts
+dist/

@@ -1,0 +1,522 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { AdminLayout } from "@/components/admin/admin-layout";
+import { getApiUrl } from "@/lib/api";
+import { DataTable } from "@/components/data-table/data-table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import {
+  MoreHorizontal,
+  Shield,
+  Activity,
+  Trash2,
+  Edit,
+  Plus,
+  Eye,
+} from "lucide-react";
+import { ColumnDef } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
+
+export const dynamic = "force-dynamic";
+
+type Jenjang = "SD" | "SMP";
+
+interface Sekolah {
+  id: number;
+  npsn: string;
+  nama_sekolah: string;
+  jenjang: "SD" | "SMP";
+  quota_zonasi: number;
+  quota_afirmasi: number;
+  quota_perpindahan: number;
+  quota_prestasi: number;
+  alamat?: string;
+  lat?: number;
+  long?: number;
+  no_telp?: string;
+  website?: string;
+  status: number;
+}
+
+export default function SuperAdminManageSekolah() {
+  const { token, admin } = useAdminAuth();
+  const router = useRouter();
+  const [jenjang, setJenjang] = useState<Jenjang>("SD");
+  const [sekolahs, setSekolahs] = useState<Sekolah[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!token) return;
+    loadSekolahs();
+  }, [token, jenjang]);
+
+  const loadSekolahs = async () => {
+    if (!token) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch(
+        getApiUrl(`/api/v1/admin/super/sekolah?jenjang=${jenjang}`),
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        setSekolahs(data.data || []);
+      }
+    } catch (error) {
+      console.error("Error loading sekolah:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleView = (sekolah: Sekolah) => {
+    router.push(`/admin/dashboard/super/manage-sekolah/${sekolah.id}`);
+  };
+
+  const handleEdit = (sekolah: Sekolah) => {
+    router.push(`/admin/dashboard/super/manage-sekolah/${sekolah.id}/edit`);
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Hapus sekolah ini?")) return;
+
+    if (!token) {
+      alert("Token tidak tersedia. Silakan login ulang.");
+      return;
+    }
+
+    try {
+      const res = await fetch(getApiUrl(`/api/v1/admin/super/sekolah/${id}`), {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.ok) {
+        await loadSekolahs();
+      } else {
+        alert("Gagal menghapus sekolah");
+      }
+    } catch (error) {
+      alert("Gagal menghapus sekolah: " + error);
+    }
+  };
+
+  const handleToggleStatus = async (sekolahId: number) => {
+    const sekolah = sekolahs.find((s) => s.id === sekolahId);
+    if (!sekolah) return;
+
+    const confirmed = confirm(
+      `Apakah Anda yakin ingin ${sekolah.status === 1 ? "menonaktifkan" : "mengaktifkan"} sekolah ${sekolah.nama_sekolah}?`,
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(
+        getApiUrl(`/api/v1/admin/super/sekolah/${sekolahId}`),
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            is_active: sekolah.status === 1 ? false : true,
+          }),
+        },
+      );
+
+      if (res.ok) {
+        alert(
+          `Sekolah berhasil ${sekolah.status === 1 ? "dinonaktifkan" : "diaktifkan"}!`,
+        );
+        await loadSekolahs();
+      } else {
+        alert("Gagal mengubah status sekolah");
+      }
+    } catch (error) {
+      alert("Gagal mengubah status sekolah: " + error);
+    }
+  };
+
+  const columns: ColumnDef<Sekolah>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={
+            table.getIsAllPageRowsSelected() ||
+            (table.getIsSomePageRowsSelected() && "indeterminate")
+          }
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+          className="translate-y-[2px]"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={selectedRows.has(row.original.id)}
+          onCheckedChange={(checked) => {
+            const newSelected = new Set(selectedRows);
+            if (checked) {
+              newSelected.add(row.original.id);
+            } else {
+              newSelected.delete(row.original.id);
+            }
+            setSelectedRows(newSelected);
+          }}
+          aria-label="Select row"
+          className="translate-y-[2px]"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "id",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="ID" />
+      ),
+      cell: ({ row }) => (
+        <div className="font-mono text-sm">{row.getValue("id")}</div>
+      ),
+    },
+    {
+      accessorKey: "nama_sekolah",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Nama Sekolah" />
+      ),
+      cell: ({ row }) => {
+        return (
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-white text-xs font-semibold">
+              {row.original.nama_sekolah.charAt(0).toUpperCase()}
+            </div>
+            <div className="font-medium">{row.getValue("nama_sekolah")}</div>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "npsn",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="NPSN" />
+      ),
+      cell: ({ row }) => <div className="text-sm">{row.getValue("npsn")}</div>,
+    },
+    {
+      accessorKey: "jenjang",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Jenjang" />
+      ),
+      cell: ({ row }) => {
+        const jenjang = row.getValue("jenjang") as string;
+        return (
+          <Badge variant={jenjang === "SD" ? "default" : "secondary"}>
+            {jenjang}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "total_kuota",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Total Kuota" />
+      ),
+      cell: ({ row }) => {
+        const sekolah = row.original;
+        const total =
+          sekolah.quota_zonasi +
+          sekolah.quota_afirmasi +
+          sekolah.quota_perpindahan +
+          sekolah.quota_prestasi;
+        return <div className="text-sm font-medium">{total}</div>;
+      },
+    },
+    {
+      accessorKey: "no_telp",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="No. Telepon" />
+      ),
+      cell: ({ row }) => {
+        const noTelp = row.original.no_telp;
+        return (
+          <div className="text-sm">
+            {noTelp ? (
+              <a
+                href={`tel:${noTelp}`}
+                className="text-blue-600 hover:underline"
+              >
+                {noTelp}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">-</span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      id: "coordinates",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Koordinat" />
+      ),
+      cell: ({ row }) => {
+        const sekolah = row.original;
+        if (sekolah.lat && sekolah.long) {
+          return (
+            <div className="text-sm">
+              <a
+                href={`https://maps.google.com/?q=${sekolah.lat},${sekolah.long}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 hover:underline flex items-center gap-1"
+              >
+                <span>
+                  {sekolah.lat.toFixed(4)}, {sekolah.long.toFixed(4)}
+                </span>
+                <svg
+                  className="h-3 w-3"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                  />
+                </svg>
+              </a>
+            </div>
+          );
+        }
+        return <span className="text-muted-foreground text-sm">-</span>;
+      },
+    },
+    {
+      accessorKey: "status",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Status" />
+      ),
+      cell: ({ row }) => {
+        const status = row.getValue("status") as number;
+        return (
+          <Badge
+            variant={status === 1 ? "default" : "destructive"}
+            className="gap-1"
+          >
+            <Activity className="h-3 w-3" />
+            {status === 1 ? "Aktif" : "Nonaktif"}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "actions",
+      cell: ({ row }) => {
+        const sekolah = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Buka menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => handleView(sekolah)}>
+                <Eye className="mr-2 h-4 w-4" />
+                Lihat Detail
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleToggleStatus(sekolah.id)}>
+                <Shield className="mr-2 h-4 w-4" />
+                {sekolah.status === 1 ? "Nonaktifkan" : "Aktifkan"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleEdit(sekolah)}>
+                <Edit className="mr-2 h-4 w-4" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleDelete(sekolah.id)}
+                className="text-red-600"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Hapus
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
+  return (
+    <AdminLayout
+      title="Manajemen Sekolah"
+      description="Kelola data sekolah SD dan SMP"
+    >
+      <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
+        <div className="flex items-center justify-between border-b p-6">
+          <h2 className="text-xl font-semibold">Daftar Sekolah {jenjang}</h2>
+          <button
+            onClick={() =>
+              router.push("/admin/dashboard/super/manage-sekolah/create")
+            }
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Tambah Sekolah
+          </button>
+        </div>
+
+        <div className="p-6">
+          {selectedRows.size > 0 && (
+            <div className="mb-4 flex items-center justify-between rounded-lg border bg-blue-50 p-4 dark:bg-blue-950">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={selectedRows.size === sekolahs.length}
+                  onCheckedChange={(checked) => {
+                    if (checked) {
+                      setSelectedRows(new Set(sekolahs.map((s) => s.id)));
+                    } else {
+                      setSelectedRows(new Set());
+                    }
+                  }}
+                />
+                <span className="text-sm font-medium">
+                  {selectedRows.size} sekolah dipilih
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    if (!confirm(`Aktifkan ${selectedRows.size} sekolah?`))
+                      return;
+                    for (const id of selectedRows) {
+                      await fetch(
+                        getApiUrl(`/api/v1/admin/super/sekolah/${id}`),
+                        {
+                          method: "PUT",
+                          headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${token}`,
+                          },
+                          body: JSON.stringify({ is_active: true }),
+                        },
+                      );
+                    }
+                    await loadSekolahs();
+                    setSelectedRows(new Set());
+                  }}
+                >
+                  Aktifkan
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    if (!confirm(`Nonaktifkan ${selectedRows.size} sekolah?`))
+                      return;
+                    for (const id of selectedRows) {
+                      await fetch(
+                        getApiUrl(`/api/v1/admin/super/sekolah/${id}`),
+                        {
+                          method: "PUT",
+                          headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${token}`,
+                          },
+                          body: JSON.stringify({ is_active: false }),
+                        },
+                      );
+                    }
+                    await loadSekolahs();
+                    setSelectedRows(new Set());
+                  }}
+                >
+                  Nonaktifkan
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={async () => {
+                    if (!confirm(`Hapus ${selectedRows.size} sekolah?`)) return;
+                    for (const id of selectedRows) {
+                      await fetch(
+                        getApiUrl(`/api/v1/admin/super/sekolah/${id}`),
+                        {
+                          method: "DELETE",
+                          headers: { Authorization: `Bearer ${token}` },
+                        },
+                      );
+                    }
+                    await loadSekolahs();
+                    setSelectedRows(new Set());
+                  }}
+                >
+                  Hapus Semua
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-2 mb-6">
+            {(["SD", "SMP"] as Jenjang[]).map((type) => (
+              <button
+                key={type}
+                onClick={() => setJenjang(type)}
+                className={`inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-10 px-4 py-2 ${
+                  jenjang === type
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted hover:bg-muted/80"
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="p-12 text-center">
+              <div className="flex flex-col items-center gap-4">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+                <p className="text-sm text-muted-foreground">Memuat data...</p>
+              </div>
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={sekolahs}
+              searchKey="nama_sekolah"
+              searchPlaceholder="Cari sekolah berdasarkan nama..."
+            />
+          )}
+        </div>
+      </div>
+    </AdminLayout>
+  );
+}
+

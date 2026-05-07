@@ -1,0 +1,114 @@
+{
+  "annotations": { "list": [ { "builtIn": 1, "datasource": { "type": "grafana", "uid": "-- Grafana --" }, "enable": true, "hide": true, "iconColor": "rgba(0, 211, 255, 1)", "name": "Annotations & Alerts", "type": "dashboard" } ] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "liveNow": true,
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "decbytes" } },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "id": 1,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "sum(go_memstats_alloc_bytes)", "refId": "A" } ],
+      "title": "RAM Server",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "percentunit" } },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "id": 2,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "sum(rate(process_cpu_seconds_total[1m]))", "refId": "A" } ],
+      "title": "CPU Load",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" } } },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "id": 10,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "count(sum by (ip) (count_over_time({job=\"spmb-backend\"} | __error__=\"\" | json | ip != \"\" [15m])))", "refId": "A" } ],
+      "title": "User Online",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } } } },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "id": 50,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "count(count_over_time({job=\"spmb-backend\"} | __error__=\"\" |= \"SQL Error\" [5m]))", "refId": "A" } ],
+      "title": "🚨 Database Error",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 0 },
+      "id": 5,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [ { "expr": "sum(rate(http_requests_total[1m]))", "refId": "A" } ],
+      "title": "Current RPS",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "gridPos": { "h": 10, "w": 14, "x": 0, "y": 4 },
+      "id": 51,
+      "options": { "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true },
+      "targets": [ { "expr": "{job=\"spmb-backend\"} | __error__=\"\" |= \"SQL Error\" | json", "refId": "A" } ],
+      "title": "🔥 Database Error Feed (Detail SQL Gagal)",
+      "type": "logs"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "gridPos": { "h": 10, "w": 10, "x": 14, "y": 4 },
+      "id": 15,
+      "options": { "basemap": { "config": { "style": "dark" }, "type": "default" }, "layers": [ { "config": { "opacity": 1, "style": { "color": { "fixed": "red" }, "size": { "fixed": 5 } } }, "location": { "latitude": "lat", "longitude": "lon", "mode": "coords" }, "name": "Markers", "type": "markers" } ], "view": { "lat": -1.1285, "lon": 104.0305, "zoom": 10 } },
+      "targets": [ { "expr": "{job=\"spmb-backend\"} | __error__=\"\" | json | lat != \"\"", "refId": "A" } ],
+      "title": "🌍 Peta Pendaftar",
+      "type": "geomap"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ms" } },
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 14 },
+      "id": 9,
+      "options": { "legend": { "displayMode": "table" } },
+      "targets": [ { "expr": "sum by (path) (rate(http_request_duration_seconds_sum[1m]) / rate(http_request_duration_seconds_count[1m]) * 1000)", "legendFormat": "{{path}}", "refId": "A" } ],
+      "title": "⚡ Response Time Per API (ms)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" } } },
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 14 },
+      "id": 7,
+      "options": { "legend": { "displayMode": "table", "placement": "bottom" } },
+      "targets": [ { "expr": "sum by (status) (http_requests_total)", "legendFormat": "Status {{status}}", "refId": "A" } ],
+      "title": "Pie: Status Code Distribution",
+      "type": "piechart"
+    },
+    {
+      "datasource": { "type": "loki", "uid": "Loki" },
+      "gridPos": { "h": 12, "w": 24, "x": 0, "y": 22 },
+      "id": 12,
+      "options": { "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true, "prettifyJson": true },
+      "targets": [ { "expr": "{job=\"spmb-backend\"} | __error__=\"\" | json | line_format \"🚀 {{.method}} [{{.status}}] ➔ {{.path}} | 🌐 {{.city}} ({{.isp}})\"", "refId": "A" } ],
+      "title": "📋 Audit Log Stream (Complete)",
+      "type": "logs"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "time": { "from": "now-15m", "to": "now" },
+  "title": "SPMB GOD EYE v11.2 (Complete Ops)",
+  "uid": "spmb_backend_obs",
+  "version": 30
+}

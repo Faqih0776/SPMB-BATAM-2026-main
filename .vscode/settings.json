@@ -1,0 +1,5 @@
+{
+    "css.lint.unknownAtRules": "ignore",
+    "chatgpt.openOnStartup": true,
+    "claudeCodeChat.permissions.yoloMode": true
+}

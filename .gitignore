@@ -1,0 +1,13 @@
+## Archives
+*.zip
+
+## OS
+.DS_Store
+
+## Environment / secrets (do not commit)
+.env
+.env.*
+!.env.example
+
+## Project-specific
+ayam-goreng.zip

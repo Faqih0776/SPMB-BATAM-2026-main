@@ -1,0 +1,55 @@
+### Application Name: SPMB Kota Batam (Sistem Penerimaan Murid Baru)
+
+### Overview:
+Create a vibrant, "Comic Mode" design for a Student Admission System (SPMB) portal for Kota Batam. The application is a dual-interface platform: a lively public portal and a robust admin dashboard. The design should follow a "Pop-Art / Comic" aesthetic, using a bright orange, purple, and yellow color palette with thick black borders and hard shadows.
+
+### Target Roles & Access:
+1. PUBLIC / GUEST: Parents and students viewing information.
+2. APPLICANT (PENDAFTAR): Students managing their admission process.
+3. DINAS ADMIN: Officers managing specific school data and local applicants.
+4. SUPER ADMIN: Top-level management of the entire system.
+
+### Key Screens & Functionality Requirements:
+
+#### 1. PUBLIC LANDING PAGE (Comic Theme)
+- Navbar: High-contrast, bold, with thick black borders.
+- Hero Section: Large, expressive typography with "Comic" text shadows. Call-to-action (Daftar Sekarang) in a bright orange bubble.
+- Selection Cards: Cards for "Pendaftaran SD" and "Pendaftaran SMP" with distinct background colors (Cyan and Pink).
+- Interactive Timeline: A "Game-like" progress line showing phases with status indicators.
+- Interactive Map Section: Integrated maps with custom markers and school detail popups.
+
+#### 2. AUTHENTICATION SYSTEM
+- Login Page: A bold, comic-card layout with thick borders. 
+- Registration Page: Multi-step form with progress-bubble indicators.
+
+#### 3. APPLICANT DASHBOARD
+- Overview: Stats cards using "Comic Blue", "Comic Pink", and "Comic Lime" with hard black shadows.
+- School Selection: Search and filter by "Kecamatan" with bold list items.
+- Document Upload: Area with "Drafting/Sketch" style indicators.
+- Progress Tracker: Visual stepper with mascot-like icons.
+
+#### 4. ADMIN DASHBOARD (DINAS & SUPER ADMIN)
+- Sidebar: High-contrast sidebar with black separator lines.
+- Statistics Dashboard: Vibrant bar and pie charts in primary comic colors.
+- School Management:
+  - Table view with thick cell borders and zebra shading.
+  - "Create School" Form: Using bold input fields and clear primary action buttons.
+
+### Design Style & Tonalities:
+- Primary Color: Bright Orange (#ec5b13)
+- Secondary Color: Purple (#8b5cf6)
+- Accent Color: Yellow/Amber (#fbbf24)
+- Specific Colors: Comic Cyan (#22d3ee), Comic Pink (#f472b6), Comic Lime (#a3e635).
+- Background: Clean off-white/cream (#fdf8f6).
+- Typography: "Inter" or "Outfit" with Extra Bold / Black weights for headers.
+- UI Components: 
+  - Thick black borders (3px) on all interactive elements.
+  - Hard shadows (4px offset, no blur, #000000).
+  - Rounded corners (lg to xl).
+  - High-performance icons (Lucide) in high-contrast black.
+
+### Constraints:
+- Maintain the "Comic/Lively" feel consistently across all roles.
+- Prioritize high-readability despite the bold style.
+- Use the "Batam Modern" context (SD/SMP Negeri, Kecamatan Batam Kota, etc.).
+

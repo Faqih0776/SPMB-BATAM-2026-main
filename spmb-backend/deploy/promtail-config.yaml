@@ -1,0 +1,52 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki-server-ip:3100/loki/api/v1/push
+
+scrape_configs:
+  # 1. Scrape log dari systemd journal (SPMB Backend + System Events)
+  - job_name: systemd-journal
+    journal:
+      max_age: 12h
+      labels:
+        job: systemd-journal
+        env: production
+        host: ${HOSTNAME}
+    relabel_configs:
+      - source_labels: ['__journal__systemd_unit']
+        target_label: 'unit'
+      - source_labels: ['__journal_syslog_identifier']
+        target_label: 'service'
+
+  # 2. Scrape log file aplikasi jika ada log file manual
+  - job_name: spmb-app-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: spmb-backend
+          env: production
+          host: ${HOSTNAME}
+          __path__: /home/tegar/spmb/backend/logs/*.log
+
+  # Pipeline untuk parsing JSON log dari Go
+  pipeline_stages:
+    - json:
+        expressions:
+          level: level
+          msg: msg
+          status: status
+          method: method
+          path: path
+          request_id: request_id
+          latency_ms: latency_ms
+    - labels:
+        level:
+        status:
+        method:
+        request_id:

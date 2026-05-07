@@ -1,0 +1,1052 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useAdminAuth } from "@/contexts/AdminAuthContext";
+import { AdminLayout } from "@/components/admin/admin-layout";
+import { getApiUrl } from "@/lib/api";
+import { DataTable } from "@/components/data-table/data-table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import {
+  MoreHorizontal,
+  Shield,
+  Activity,
+  Trash2,
+  Edit,
+  Plus,
+  Eye,
+} from "lucide-react";
+import { ColumnDef } from "@tanstack/react-table";
+import { useRouter } from "next/navigation";
+
+export const dynamic = "force-dynamic";
+
+type Jenjang = "SD" | "SMP";
+
+interface Sekolah {
+  id: number;
+  npsn: string;
+  nama_sekolah: string;
+  jenjang: "SD" | "SMP";
+  quota_zonasi: number;
+  quota_afirmasi: number;
+  quota_perpindahan: number;
+  quota_prestasi: number;
+  alamat?: string;
+  lat?: number;
+  long?: number;
+  no_telp?: string;
+  website?: string;
+  status: number;
+}
+
+export default function SuperAdminManageSekolah() {
+  const { token, admin } = useAdminAuth();
+  const router = useRouter();
+  const [jenjang, setJenjang] = useState<Jenjang>("SD");
+  const [sekolahs, setSekolahs] = useState<Sekolah[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (!token) return;
+    loadSekolahs();
+  }, [token, jenjang]);
+
+  const loadSekolahs = async () => {
+    if (!token) return;
+
+    setLoading(true);
+    try {
+      const res = await fetch(
+        getApiUrl(`/api/v1/admin/super/sekolah?jenjang=${jenjang}`),
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        setSekolahs(data.data || []);
+      }
+    } catch (error) {
+      console.error("Error loading sekolah:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleView = (sekolah: Sekolah) => {
+    router.push(`/admin/dashboard/super/manage-sekolah/${sekolah.id}`);
+  };
+
+  const handleEdit = (sekolah: Sekolah) => {
+    router.push(`/admin/dashboard/super/manage-sekolah/${sekolah.id}/edit`);
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Hapus sekolah ini?")) return;
+
+    if (!token) {
+      alert("Token tidak tersedia. Silakan login ulang.");
+      return;
+    }
+
+    try {
+      const res = await fetch(getApiUrl(`/api/v1/admin/super/sekolah/${id}`), {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.ok) {
+        await loadSekolahs();
+      } else {
+        alert("Gagal menghapus sekolah");
+      }
+    } catch (error) {
+      alert("Gagal menghapus sekolah: " + error);
+    }
+  };
+
+  const handleToggleStatus = async (sekolahId: number) => {
+    const sekolah = sekolahs.find((s) => s.id === sekolahId);
+    if (!sekolah) return;
+
+    const confirmed = confirm(
+      `Apakah Anda yakin ingin ${sekolah.status === 1 ? "menonaktifkan" : "mengaktifkan"} sekolah ${sekolah.nama_sekolah}?`,
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(
+        getApiUrl(`/api/v1/admin/super/sekolah/${sekolahId}`),
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            is_active: sekolah.status === 1 ? false : true,
+          }),
+        },
+      );
+
+      if (res.ok) {
+        alert(
+          `Sekolah berhasil ${sekolah.status === 1 ? "dinonaktifkan" : "diaktifkan"}!`,
+        );
+        await loadSekolahs();
+      } else {
+        alert("Gagal mengubah status sekolah");
+      }
+    } catch (error) {
+      alert("Gagal mengubah status sekolah: " + error);
+    }
+  };
+
+  const columns: ColumnDef<Sekolah>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={
+            table.getIsAllPageRowsSelected() ||
+            (table.getIsSomePageRowsSelected() && "indeterminate")
+          }
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+          className="translate-y-[2px]"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={selectedRows.has(row.original.id)}
+          onCheckedChange={(checked) => {
+            const newSelected = new Set(selectedRows);
+            if (checked) {
+              newSelected.add(row.original.id);
+            } else {
+              newSelected.delete(row.original.id);
+            }
+            setSelectedRows(newSelected);
+          }}
+          aria-label="Select row"
+          className="translate-y-[2px]"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "id",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="ID" />
+      ),
+      cell: ({ row }) => (
+        <div className="font-mono text-sm">{row.getValue("id")}</div>
+      ),
+    },
+    {
+      accessorKey: "nama_sekolah",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Nama Sekolah" />
+      ),
+      cell: ({ row }) => {
+        return (
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-white text-xs font-semibold">
+              {row.original.nama_sekolah.charAt(0).toUpperCase()}
+            </div>
+            <div className="font-medium">{row.getValue("nama_sekolah")}</div>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "npsn",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="NPSN" />
+      ),
+      cell: ({ row }) => <div className="text-sm">{row.getValue("npsn")}</div>,
+    },
+    {
+      accessorKey: "jenjang",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Jenjang" />
+      ),
+      cell: ({ row }) => {
+        const jenjang = row.getValue("jenjang") as string;
+        return (
+          <Badge variant={jenjang === "SD" ? "default" : "secondary"}>
+            {jenjang}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "total_kuota",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Total Kuota" />
+      ),
+      cell: ({ row }) => {
+        const sekolah = row.original;
+        const total =
+          sekolah.quota_zonasi +
+          sekolah.quota_afirmasi +
+          sekolah.quota_perpindahan +
+          sekolah.quota_prestasi;
+        return <div className="text-sm font-medium">{total}</div>;
+      },
+    },
+    {
+      accessorKey: "no_telp",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="No. Telepon" />
+      ),
+      cell: ({ row }) => {
+        const noTelp = row.original.no_telp;
+        return (
+          <div className="text-sm">
+            {noTelp ? (
+              <a
+                href={`tel:${noTelp}`}
+                className="text-blue-600 hover:underline"
+              >
+                {noTelp}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">-</span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      id: "coordinates",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Koordinat" />
+      ),
+      cell: ({ row }) => {
+        const sekolah = row.original;
+        if (sekolah.lat && sekolah.long) {
+          return (
+            <div className="text-sm">
+              <a
+                href={`https://maps.google.com/?q=${sekolah.lat},${sekolah.long}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 hover:underline flex items-center gap-1"
+              >
+                <span>
+                  {sekolah.lat.toFixed(4)}, {sekolah.long.toFixed(4)}
+                </span>
+                <svg
+                  className="h-3 w-3"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                  />
+                </svg>
+              </a>
+            </div>
+          );
+        }
+        return <span className="text-muted-foreground text-sm">-</span>;
+      },
+    },
+    {
+      accessorKey: "status",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Status" />
+      ),
+      cell: ({ row }) => {
+        const status = row.getValue("status") as number;
+        return (
+          <Badge
+            variant={status === 1 ? "default" : "destructive"}
+            className="gap-1"
+          >
+            <Activity className="h-3 w-3" />
+            {status === 1 ? "Aktif" : "Nonaktif"}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "actions",
+      cell: ({ row }) => {
+        const sekolah = row.original;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Buka menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => handleView(sekolah)}>
+                <Eye className="mr-2 h-4 w-4" />
+                Lihat Detail
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleToggleStatus(sekolah.id)}>
+                <Shield className="mr-2 h-4 w-4" />
+                {sekolah.status === 1 ? "Nonaktifkan" : "Aktifkan"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleEdit(sekolah)}>
+                <Edit className="mr-2 h-4 w-4" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleDelete(sekolah.id)}
+                className="text-red-600"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Hapus
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
+    },
+  ];
+
+  return (
+    <AdminLayout
+      title="Manajemen Sekolah"
+      description="Kelola data sekolah SD dan SMP"
+    >
+      <div className="rounded-xl border bg-card text-card-foreground shadow-sm">
+        <div className="flex items-center justify-between border-b p-6">
+          <h2 className="text-xl font-semibold">Daftar Sekolah {jenjang}</h2>
+          <button
+            onClick={() =>
+              router.push("/admin/dashboard/super/manage-sekolah/create")
+            }
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Tambah Sekolah
+          </button>
+        </div>
+
+        <div className="p-6">
+          {selectedRows.size > 0 && (
+            <div className="mb-4 flex items-center justify-between rounded-lg border bg-blue-50 p-4 dark:bg-blue-950">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={selectedRows.size === sekolahs.length}
+                  onCheckedChange={(checked) => {
+                    if (checked) {
+                      setSelectedRows(new Set(sekolahs.map((s) => s.id)));
+                    } else {
+                      setSelectedRows(new Set());
+                    }
+                  }}
+                />
+                <span className="text-sm font-medium">
+                  {selectedRows.size} sekolah dipilih
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    if (!confirm(`Aktifkan ${selectedRows.size} sekolah?`))
+                      return;
+                    for (const id of selectedRows) {
+                      await fetch(
+                        getApiUrl(`/api/v1/admin/super/sekolah/${id}`),
+                        {
+                          method: "PUT",
+                          headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${token}`,
+                          },
+                          body: JSON.stringify({ is_active: true }),
+                        },
+                      );
+                    }
+                    await loadSekolahs();
+                    setSelectedRows(new Set());
+                  }}
+                >
+                  Aktifkan
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    if (!confirm(`Nonaktifkan ${selectedRows.size} sekolah?`))
+                      return;
+                    for (const id of selectedRows) {
+                      await fetch(
+                        getApiUrl(`/api/v1/admin/super/sekolah/${id}`),
+                        {
+                          method: "PUT",
+                          headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${token}`,
+                          },
+                          body: JSON.stringify({ is_active: false }),
+                        },
+                      );
+                    }
+                    await loadSekolahs();
+                    setSelectedRows(new Set());
+                  }}
+                >
+                  Nonaktifkan
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={async () => {
+                    if (!confirm(`Hapus ${selectedRows.size} sekolah?`)) return;
+                    for (const id of selectedRows) {
+                      await fetch(
+                        getApiUrl(`/api/v1/admin/super/sekolah/${id}`),
+                        {
+                          method: "DELETE",
+                          headers: { Authorization: `Bearer ${token}` },
+                        },
+                      );
+                    }
+                    await loadSekolahs();
+                    setSelectedRows(new Set());
+                  }}
+                >
+                  Hapus Semua
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex gap-2 mb-6">
+            {(["SD", "SMP"] as Jenjang[]).map((type) => (
+              <button
+                key={type}
+                onClick={() => setJenjang(type)}
+                className={`inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-10 px-4 py-2 ${
+                  jenjang === type
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted hover:bg-muted/80"
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="mb-6 rounded-lg border bg-card p-6 shadow-sm">
+              <h3 className="text-lg font-semibold mb-4">
+                {editing ? "Edit Sekolah" : "Tambah Sekolah Baru"}
+              </h3>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Google Places Autocomplete */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                    Cari Sekolah di Google Maps (Opsional)
+                  </label>
+                  <GooglePlacesAutocomplete
+                    onPlaceSelected={(place) => {
+                      setFormData({
+                        ...formData,
+                        nama: place.nama,
+                        alamat: place.alamat,
+                        lat: place.lat.toString(),
+                        long: place.long.toString(),
+                        no_telp: place.noTelp || formData.no_telp,
+                        website: place.website || formData.website,
+                      });
+                      setMapLocation({ lat: place.lat, lng: place.long });
+                      setShowMap(true);
+                      setSchoolPhotos(place.photos || []);
+                      setSchoolWebsite(place.website || "");
+                      if (place.photos && place.photos.length > 0) {
+                        setShowPhotos(true);
+                      }
+                    }}
+                    defaultValue={formData.nama}
+                    label="Ketik nama sekolah untuk mencari..."
+                  />
+
+                  {showMap && mapLocation && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-sm font-medium">
+                          Lokasi Sekolah di Peta
+                        </label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowMap(false)}
+                        >
+                          Tutup Peta
+                        </Button>
+                      </div>
+                      <GoogleMap
+                        lat={mapLocation.lat}
+                        lng={mapLocation.lng}
+                        zoom={16}
+                        markerTitle={formData.nama || "Lokasi Sekolah"}
+                      />
+                    </div>
+                  )}
+
+                  {showPhotos && schoolPhotos.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-sm font-medium">
+                          Foto Sekolah ({schoolPhotos.length})
+                        </label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowPhotos(false)}
+                        >
+                          Tutup Foto
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                        {schoolPhotos.map((photo, index) => (
+                          <div
+                            key={index}
+                            className="relative aspect-video rounded-lg overflow-hidden border bg-muted"
+                          >
+                            <img
+                              src={photo}
+                              alt={`${formData.nama} - Foto ${index + 1}`}
+                              className="w-full h-full object-cover"
+                              onClick={() => window.open(photo, "_blank")}
+                              style={{ cursor: "pointer" }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        💡 Klik foto untuk memperbesar
+                      </p>
+                    </div>
+                  )}
+
+                  {schoolWebsite && (
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Website</label>
+                      <div className="flex items-center gap-2 p-3 rounded-lg border bg-muted/50">
+                        <a
+                          href={schoolWebsite}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:underline text-sm flex items-center gap-1"
+                        >
+                          <svg
+                            className="h-4 w-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                            />
+                          </svg>
+                          {schoolWebsite}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    💡 Cari sekolah di Google Maps untuk mengisi nama, alamat,
+                    dan koordinat otomatis
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium leading-none">
+                      Nama Sekolah
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.nama}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          nama: e.target.value,
+                        })
+                      }
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium leading-none">
+                      Jenjang
+                    </label>
+                    <select
+                      value={formData.jenjang}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          jenjang: e.target.value as Jenjang,
+                        })
+                      }
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="SD">SD</option>
+                      <option value="SMP">SMP</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium leading-none">
+                      Kuota
+                    </label>
+                    <input
+                      type="number"
+                      value={formData.kuota}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          kuota: parseInt(e.target.value) || 0,
+                        })
+                      }
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      required
+                      min="1"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium leading-none">
+                      No. Telepon
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.no_telp}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          no_telp: e.target.value,
+                        })
+                      }
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      placeholder="08xxxxxxxxxx"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium leading-none">
+                      Website
+                    </label>
+                    <input
+                      type="url"
+                      value={formData.website}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          website: e.target.value,
+                        })
+                      }
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      placeholder="https://sekolah.sch.id"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium leading-none">
+                      Latitude
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={formData.lat}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          lat: e.target.value,
+                        })
+                      }
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      placeholder="Contoh: 1.1304"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium leading-none">
+                      Longitude
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={formData.long}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          long: e.target.value,
+                        })
+                      }
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      placeholder="Contoh: 103.99"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium leading-none">
+                    Alamat
+                  </label>
+                  <textarea
+                    value={formData.alamat}
+                    onChange={(e) =>
+                      setFormData({ ...formData, alamat: e.target.value })
+                    }
+                    className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    rows={3}
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+                  >
+                    {editing ? "Update" : "Simpan"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForm(false);
+                      setEditing(null);
+                    }}
+                    className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="p-12 text-center">
+              <div className="flex flex-col items-center gap-4">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+                <p className="text-sm text-muted-foreground">Memuat data...</p>
+              </div>
+            </div>
+          ) : (
+            <DataTable
+              columns={columns}
+              data={sekolahs}
+              searchKey="nama_sekolah"
+              searchPlaceholder="Cari sekolah berdasarkan nama..."
+            />
+          )}
+        </div>
+      </div>
+
+      {/* View Sekolah Modal */}
+      {showViewModal && viewSekolah && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-background rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-background border-b p-6 flex items-center justify-between rounded-t-lg">
+              <div>
+                <h2 className="text-2xl font-bold">
+                  {viewSekolah.nama_sekolah}
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  NPSN: {viewSekolah.npsn} • {viewSekolah.jenjang}
+                </p>
+              </div>
+              <button
+                onClick={() => setShowViewModal(false)}
+                className="rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+              >
+                <svg
+                  className="h-6 w-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Status Badge */}
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant={viewSekolah.status === 1 ? "default" : "destructive"}
+                  className="gap-1"
+                >
+                  <Activity className="h-3 w-3" />
+                  {viewSekolah.status === 1 ? "Aktif" : "Nonaktif"}
+                </Badge>
+              </div>
+
+              {/* ID Sekolah */}
+              <div className="space-y-2">
+                <div className="text-sm font-medium">ID Sekolah</div>
+                <div className="text-sm text-muted-foreground">
+                  {viewSekolah.id}
+                </div>
+              </div>
+
+              {/* Alamat */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  Alamat
+                </div>
+                <p className="text-sm text-muted-foreground pl-6">
+                  {viewSekolah.alamat || "-"}
+                </p>
+              </div>
+
+              {/* Koordinat */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  Koordinat
+                </div>
+                {viewSekolah.lat && viewSekolah.long ? (
+                  <div className="pl-6 space-y-2">
+                    <a
+                      href={`https://maps.google.com/?q=${viewSekolah.lat},${viewSekolah.long}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-blue-600 hover:underline flex items-center gap-1"
+                    >
+                      {viewSekolah.lat.toFixed(6)},{" "}
+                      {viewSekolah.long.toFixed(6)}
+                      <svg
+                        className="h-3 w-3"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                        />
+                      </svg>
+                    </a>
+                    <div className="mt-2">
+                      <GoogleMap
+                        lat={viewSekolah.lat}
+                        lng={viewSekolah.long}
+                        zoom={16}
+                        markerTitle={viewSekolah.nama_sekolah}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="pl-6">
+                    <span className="text-sm text-muted-foreground">-</span>
+                  </div>
+                )}
+              </div>
+
+              {/* No Telepon */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  No. Telepon
+                </div>
+                <div className="pl-6">
+                  {viewSekolah.no_telp ? (
+                    <a
+                      href={`tel:${viewSekolah.no_telp}`}
+                      className="text-sm text-blue-600 hover:underline"
+                    >
+                      {viewSekolah.no_telp}
+                    </a>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">-</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Website */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Globe className="h-4 w-4 text-muted-foreground" />
+                  Website
+                </div>
+                <div className="pl-6">
+                  {viewSekolah.website ? (
+                    <a
+                      href={viewSekolah.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-blue-600 hover:underline flex items-center gap-1"
+                    >
+                      {viewSekolah.website}
+                      <svg
+                        className="h-3 w-3"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                        />
+                      </svg>
+                    </a>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">-</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Kuota */}
+              <div className="space-y-2">
+                <div className="text-sm font-medium">Kuota</div>
+                <div className="grid grid-cols-2 gap-4 pl-6">
+                  <div>
+                    <div className="text-xs text-muted-foreground">Zonasi</div>
+                    <div className="text-sm font-medium">
+                      {viewSekolah.quota_zonasi}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">
+                      Afirmasi
+                    </div>
+                    <div className="text-sm font-medium">
+                      {viewSekolah.quota_afirmasi}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">
+                      Perpindahan
+                    </div>
+                    <div className="text-sm font-medium">
+                      {viewSekolah.quota_perpindahan}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted-foreground">
+                      Prestasi
+                    </div>
+                    <div className="text-sm font-medium">
+                      {viewSekolah.quota_prestasi}
+                    </div>
+                  </div>
+                </div>
+                <div className="pl-6 pt-2 border-t">
+                  <div className="text-xs text-muted-foreground">
+                    Total Kuota
+                  </div>
+                  <div className="text-lg font-bold">
+                    {viewSekolah.quota_zonasi +
+                      viewSekolah.quota_afirmasi +
+                      viewSekolah.quota_perpindahan +
+                      viewSekolah.quota_prestasi}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="sticky bottom-0 bg-background border-t p-6 flex justify-end rounded-b-lg gap-2">
+              <Button
+                onClick={() => setShowViewModal(false)}
+                variant="outline"
+                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-6 py-2"
+              >
+                Tutup
+              </Button>
+              <Button
+                onClick={() => handleEdit(viewSekolah)}
+                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-6 py-2"
+              >
+                <Edit className="mr-2 h-4 w-4" />
+                Edit Sekolah
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminLayout>
+  );
+}

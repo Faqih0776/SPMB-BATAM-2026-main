@@ -1,0 +1,15 @@
+.claude/
+spmb-backend/.env
+spmb-frontend/.env
+**/node_modules/
+**/dist/
+**/build/
+.DS_Store
+*.exe
+*.log
+*.tsbuildinfo
+# Next.js
+.next/
+out/
+build/
+dist/
